@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import base64
 from contextlib import asynccontextmanager
+import io
+import json
 import struct
+import tarfile
 import time
 from http import HTTPStatus
 import zlib
@@ -107,6 +110,43 @@ def make_http_posting(
 
     http._client_session = _fake_session  # type: ignore[method-assign]
     return http, session
+
+
+#: The smallest thing the texture reader accepts as a JPEG.
+TEXTURE_JPEG = b"\xff\xd8\xff\xe0 lawn"
+
+
+def make_texture_meta(**overrides: object) -> dict:
+    """A ``texture_map_meta.json`` for a 40 m x 20 m image whose bottom left is at (-10, -5)."""
+    return {
+        "origin_x": -10.0,
+        "origin_y": -5.0,
+        "resolution": 0.025,
+        "top_left": [-10.0, 15.0],
+        "top_right": [30.0, 15.0],
+        "bottom_right": [30.0, -5.0],
+        "bottom_left": [-10.0, -5.0],
+        "hash": 12345678901234567890,
+        "deleted": False,
+        **overrides,
+    }
+
+
+def make_tar_gz(files: dict[str, bytes]) -> bytes:
+    """A gzipped tar holding *files*, named exactly as given."""
+    archive = io.BytesIO()
+    with tarfile.open(fileobj=archive, mode="w:gz") as tar:
+        for name, content in files.items():
+            entry = tarfile.TarInfo(name)
+            entry.size = len(content)
+            tar.addfile(entry, io.BytesIO(content))
+    return archive.getvalue()
+
+
+def make_texture_archive(**meta_overrides: object) -> bytes:
+    """The archive a mower uploads, with *meta_overrides* applied to its metadata."""
+    meta = json.dumps(make_texture_meta(**meta_overrides)).encode()
+    return make_tar_gz({"texture_map.jpg": TEXTURE_JPEG, "texture_map_meta.json": meta})
 
 
 def _agora_string(value: str) -> bytes:

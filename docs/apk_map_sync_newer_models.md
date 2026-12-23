@@ -143,10 +143,21 @@ No newer-model path reads area names or map geometry over HTTP. Map-related endp
 - `/device-server/v1/map/backup/*`: opaque whole-map backup, restore and rename.
 - `/device-server/v1/device/point/cloud/map` and its progress endpoint: point cloud (`LUBA_LD`).
 - `/device-server/v1/lawn-pattern/list`: the SVG pattern catalogue.
-- `/device-server/v1/texture-layer/find`.
+- `/device-server/v1/texture-layer/find`: the texture ("Real View") image, see §6.1.
 - `spino/map`: pool maps.
 
 The React Native bundle (`extracted/base/assets/index.android.bundle`) only routes to native map activities (`/map/JOB_HISTORY_ACTIVITY`, `/map/SPMapActivity`, …) and holds the mapping-guide pages. It contains no hash, area-name or `name_time` handling.
+
+### 6.1 Texture map ("Real View")
+
+- **What it is.** A top-down photo of the lawn that the mower builds and uploads itself; per the app's own text (`cw_real_view_note`), after it completes a task while on Wi-Fi, and never for DropMow. The app has no command that requests one.
+- **Which mowers.** `TextureLayerHelperImpl.isSupportTextureLayer` (`map/TextureLayerHelperImpl.java:275`): `DeviceType.isSupportTextureDeviceTyp()` (`:948`), firmware ≥ `2.3.29.0`, and not the YUKA mini 2 Vision 500 (`DeviceMultimodelHelper.is231_500`, `:361`).
+- **Change detection.** `rpt_work.texture_map_info.file_hash` (field 24). A changed hash makes the app fetch again, at most every 10 s for a hash that failed (`TextureLayerHelperImpl.java:80`). With `bol_hash == 0` it drops the layer without a request.
+- **Fetch.** `POST /device-server/v1/texture-layer/find {"deviceName"}` (`map/api/MapApiService.java:157`) answers `{deviceName, layerFilePath}`, or `data: null` for no texture. `layerFilePath` is fetched with a plain GET.
+- **Archive.** A `.tar.gz` of `texture_map.jpg` and `texture_map_meta.json`. `deleted: true`, or either file missing, means no texture.
+- **Placement.** The four corners are RTK-local metres and go through `GeoTransformUtil.ENUToLLA` like every map element (`map/fragment/BaseMapFragment.java:6592`, `horse/map/HorseMapViewModel.java:2224`), yaw included. The image's top row is the +y edge.
+
+pymammotion: `MammotionClient.fetch_texture_map`, `texture_map_corners`, `DeviceType.supports_texture_map`.
 
 ## 7. Legacy `HashDataManager` changes in 2.3.28.31
 

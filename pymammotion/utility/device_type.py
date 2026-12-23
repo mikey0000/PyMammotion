@@ -196,6 +196,10 @@ _AUTO_CHANGE_DIRECTION_FIRMWARE = "2.3.28.1"
 _WIFI_MOVEMENT_FIRMWARE_OLDER = "1.30.31.19"
 _WIFI_MOVEMENT_FIRMWARE_NEWER = "2.3.31.69"
 
+#: Firmware from which the app offers the texture ("Real View") map layer.
+#: See ``DeviceType.supports_texture_map``.
+_TEXTURE_MAP_FIRMWARE = "2.3.29.0"
+
 
 class DeviceType(Enum):
     """Enum of all supported Mammotion device types with their numeric ID, name prefix, and model string."""
@@ -617,6 +621,23 @@ class DeviceType(Enum):
         if "." not in firmware_version:
             return False
         return not _version_less_than(firmware_version, _AUTO_CHANGE_DIRECTION_FIRMWARE)
+
+    @staticmethod
+    def supports_texture_map(
+        device_name: str, firmware_version: str = "", product_key: str = "", int_mod: str = ""
+    ) -> bool:
+        """Whether the mower builds a texture map, the app's "Real View".
+
+        Mirrors 2.3.28.31 ``TextureLayerHelperImpl.isSupportTextureLayer``, which also leaves out
+        the YUKA mini 2 Vision 500 by its internal model (*int_mod*).  A firmware string without a
+        dot, or a YUKA mini 2 Vision whose *int_mod* is unread, returns False.
+        """
+        device_type = DeviceType.value_of_str(device_name, product_key)
+        if device_type not in _TEXTURE_MAP_DEVICES or "." not in firmware_version:
+            return False
+        if device_type is DeviceType.YUKA_MINIV and int_mod in _TEXTURE_MAP_EXCLUDED_YUKA_MV:
+            return False
+        return not _version_less_than(firmware_version, _TEXTURE_MAP_FIRMWARE)
 
     @staticmethod
     def supports_wifi_movement(device_name: str, firmware_version: str = "", product_key: str = "") -> bool:
@@ -1067,6 +1088,27 @@ _SMART_SLEEP_DEVICES = (
     DeviceType.LUBA_LS,
     DeviceType.LUBA_MS,
 )
+
+# The app's DeviceType.isSupportTextureDeviceTyp() (2.3.28.31).
+_TEXTURE_MAP_DEVICES = (
+    DeviceType.YUKA_MINIV,
+    DeviceType.YUKA_ML,
+    DeviceType.YUKA_HS,
+    DeviceType.LUBA_VA,
+    DeviceType.LUBA_HM,
+    DeviceType.LUBA_ME,
+    DeviceType.LUBA_TR,
+    DeviceType.LUBA_MB,
+    DeviceType.LUBA_LA,
+    DeviceType.LUBA_LS,
+    DeviceType.LUBA_MS,
+    DeviceType.LUBA_MD,
+    DeviceType.LUBA_SP,
+    DeviceType.CM900,
+    DeviceType.CM901,
+)
+#: The app's isMV500() internal models, plus "" for one not read yet.
+_TEXTURE_MAP_EXCLUDED_YUKA_MV = ("49", "HM020080YKMINIV07", "")
 
 # The app's is231SimilarParameterSettings() set: these share the 231 parameter
 # UI and never show Wildlife Safety regardless of firmware.  The app also counts

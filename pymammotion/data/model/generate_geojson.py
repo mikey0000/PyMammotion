@@ -50,6 +50,7 @@ from pymammotion.data.model.hash_list import (
     SvgMessage,
 )
 from pymammotion.data.model.location import Dock, LocationPoint
+from pymammotion.data.model.texture_map import TextureMapMeta
 from pymammotion.utility.constant.poll_policy import MOWING_ACTIVE_MODES
 
 if TYPE_CHECKING:
@@ -1268,6 +1269,18 @@ def apply_area_geojson(hash_list: HashList, rtk: LocationPoint, dock: Dock) -> N
         yaw=rtk.yaw,
     )
     hash_list.record_geojson_state(rtk.yaw)
+
+
+def texture_map_corners(meta: TextureMapMeta, rtk: LocationPoint) -> list[list[float]]:
+    """Place a texture map: its [lon, lat] corners clockwise from the top left, empty while the RTK is unset.
+
+    Goes through ``lon_lat_delta``, so the image lines up with the map GeoJSON.
+    """
+    if rtk.latitude == 0.0:
+        return []
+    origin = CoordinateConverter(rtk.latitude, rtk.longitude).enu_to_lla(0, 0)
+    origin_point = Point(origin.latitude, origin.longitude)
+    return [list(GeojsonGenerator.lon_lat_delta(origin_point, x, y, rtk.yaw)) for x, y in meta.corners]
 
 
 def apply_mowing_geojson(hash_list: HashList, rtk: LocationPoint) -> Any:
