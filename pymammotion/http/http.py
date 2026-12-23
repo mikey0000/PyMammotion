@@ -30,6 +30,7 @@ from pymammotion.const import (
     MAMMOTION_OAUTH2_CLIENT_SECRET,
 )
 from pymammotion.data.error_codes import table_language
+from pymammotion.data.model.texture_map import MAX_TEXTURE_ARCHIVE_BYTES, TextureMapError
 from pymammotion.http.encryption import EncryptionUtils
 from pymammotion.http.model.camera_stream import StreamSubscriptionResponse, VideoResourceResponse
 from pymammotion.http.model.fpv_control import FpvControl
@@ -62,6 +63,7 @@ from pymammotion.http.model.product_params import ProductParamData
 from pymammotion.http.model.rain_protection import RainProtectionConfig
 from pymammotion.http.model.response_factory import response_factory
 from pymammotion.http.model.rtk import RTK
+from pymammotion.http.model.texture_layer import TextureLayer
 from pymammotion.http.model.work_report import WorkReportPage
 from pymammotion.transport.base import AuthError, ReLoginRequiredError
 from pymammotion.utility.agora_token import describe_agora_token
@@ -967,6 +969,41 @@ class MammotionHTTP:
             "work report page",
             payload={"deviceName": device_name, "pageNumber": page_number, "pageSize": page_size},
         )
+
+    @refresh_token_decorator
+    async def find_texture_layer(self, device_name: str) -> Response[TextureLayer]:
+        """Find *device_name*'s texture ("Real View") archive; ``data`` is null when it has none."""
+        return await self._request_device_server(
+            "/device-server/v1/texture-layer/find",
+            Response[TextureLayer],
+            "texture layer",
+            payload={"deviceName": device_name},
+        )
+
+    @retry_on_network_error
+    async def download_texture_archive(self, url: str) -> bytes:
+        """Download the archive at a :class:`TextureLayer`'s ``layer_file_path``.
+
+        The app sends this request without the account's token, and so does this.
+
+        Raises:
+            TextureMapError: The URL is not HTTP, or the server refused it or sent too much.
+
+        """
+        if not url.startswith(("http://", "https://")):
+            msg = "texture archive has no usable URL"
+            raise TextureMapError(msg)
+        async with self._client_session() as session, session.get(url, timeout=self._DEFAULT_HTTP_TIMEOUT) as resp:
+            if resp.status != HTTPStatus.OK.value:
+                msg = f"texture archive download failed with status {resp.status}"
+                raise TextureMapError(msg)
+            archive = bytearray()
+            async for chunk in resp.content.iter_chunked(64 * 1024):
+                archive += chunk
+                if len(archive) > MAX_TEXTURE_ARCHIVE_BYTES:
+                    msg = "texture archive is over the size limit"
+                    raise TextureMapError(msg)
+            return bytes(archive)
 
     @refresh_token_decorator
     async def request_fpv_control_token(self, iot_id: str) -> Response[FpvControl]:

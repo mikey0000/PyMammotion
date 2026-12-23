@@ -73,6 +73,7 @@ from pymammotion.data.model.generate_geojson import (
 from pymammotion.data.model.hash_list import SvgMessage
 from pymammotion.data.model.mowing_modes import RainProtectionMode
 from pymammotion.data.model.svg import chunk_svg_messages
+from pymammotion.data.model.texture_map import TextureMap, TextureMapError
 from pymammotion.device.auto_fetch import AutoFetchWatchers, _should_fetch_mow_path
 from pymammotion.device.ble_inventory import BleInventory
 from pymammotion.device.handle import DeviceHandle, DeviceNotRegisteredError, DeviceRegistry, DeviceStateTimeoutError
@@ -2510,18 +2511,58 @@ class MammotionClient(CloudAuthMixin):
         session = self._get_session_for_handle(handle) if handle is not None else None
         if handle is None or session is None or (http := session.mammotion_http) is None:
             return None
-        sent_with_token = http.login_info.access_token if http.login_info is not None else None
-        try:
-            response = await http.get_work_report_page(handle.device_name)
-        except UnauthorizedExceptionError:
-            if session.token_manager is None:
-                raise
-            await session.token_manager.refresh_invoke_token(stale_token=sent_with_token)
-            response = await http.get_work_report_page(handle.device_name)
+        response = await self._http_call_with_refresh(
+            session, http, lambda: http.get_work_report_page(handle.device_name)
+        )
         if response.code != 0 or response.data is None:
             _logger.warning("get_latest_work_report: '%s' failed: %s", device_name, response)
             return None
         return response.data.records[0] if response.data.records else None
+
+    @staticmethod
+    async def _http_call_with_refresh[ResultT](
+        session: AccountSession, http: MammotionHTTP, call: Callable[[], Awaitable[ResultT]]
+    ) -> ResultT:
+        """Await *call*, refreshing the account's token and retrying once if the server rejects it."""
+        sent_with_token = http.login_info.access_token if http.login_info is not None else None
+        try:
+            return await call()
+        except UnauthorizedExceptionError:
+            if session.token_manager is None:
+                raise
+            await session.token_manager.refresh_invoke_token(stale_token=sent_with_token)
+            return await call()
+
+    async def fetch_texture_map(self, device_name: str, account_id: str | None = None) -> TextureMap | None:
+        """Download the device's texture map, the app's "Real View"; ``None`` when it has none.
+
+        Two cloud HTTP calls and no device traffic.  Fetch again when
+        ``report_data.work.texture_map_info.file_hash`` changes; that is how the app
+        notices a new, replaced or deleted texture.
+
+        Raises:
+            DeviceNotRegisteredError: *device_name* is not registered.
+            TextureMapError: No cloud account owns the device, or the server or archive was unusable.
+            UnauthorizedExceptionError: The token was still rejected after one refresh.
+            ReLoginRequiredError: The account's login is dead; re-authentication is required.
+            Transient network errors propagate as-is.
+
+        """
+        handle = self._registered_handle(device_name, account_id)
+        session = self._get_session_for_handle(handle)
+        if session is None or (http := session.mammotion_http) is None:
+            msg = f"'{device_name}' has no cloud login"
+            raise TextureMapError(msg)
+        response = await self._http_call_with_refresh(
+            session, http, lambda: http.find_texture_layer(handle.device_name)
+        )
+        if response.code != 0:
+            msg = f"texture layer lookup failed: {response.msg} ({response.code})"
+            raise TextureMapError(msg)
+        if response.data is None:
+            return None
+        archive = await http.download_texture_archive(response.data.layer_file_path or "")
+        return await asyncio.to_thread(TextureMap.from_archive, archive)
 
     async def read_rain_protection(
         self, device_name: str, *, priority: Priority = Priority.NORMAL, account_id: str | None = None
@@ -2616,15 +2657,10 @@ class MammotionClient(CloudAuthMixin):
                 "set_rain_protection: '%s' has no cloud login; skipping the weather server", handle.device_name
             )
             return WeatherServerSync.SKIPPED
-        sent_with_token = http.login_info.access_token if http.login_info is not None else None
         try:
-            try:
-                response = await http.save_rain_protection_config(handle.device_name, mode.value, delay_hours)
-            except UnauthorizedExceptionError:
-                if session.token_manager is None:
-                    raise
-                await session.token_manager.refresh_invoke_token(stale_token=sent_with_token)
-                response = await http.save_rain_protection_config(handle.device_name, mode.value, delay_hours)
+            response = await self._http_call_with_refresh(
+                session, http, lambda: http.save_rain_protection_config(handle.device_name, mode.value, delay_hours)
+            )
         except _AUTH_REJECTED:
             raise
         except Exception:

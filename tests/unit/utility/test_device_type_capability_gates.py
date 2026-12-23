@@ -458,3 +458,56 @@ def test_positioning_gates_resolve_through_the_product_key() -> None:
 def test_supports_autonomous_drive_speed_mirrors_the_app_gate(device_name: str, firmware: str, expected: bool) -> None:
     """The driving page's speed slider: X5 on firmware 2.3.28 or newer."""
     assert DeviceType.supports_autonomous_drive_speed(device_name, firmware) is expected
+
+
+#: The members of the app's ``DeviceType.isSupportTextureDeviceTyp()`` (2.3.28.31).
+_TEXTURE_MAP_MEMBERS = frozenset(
+    {
+        DeviceType.YUKA_MINIV,
+        DeviceType.YUKA_ML,
+        DeviceType.YUKA_HS,
+        DeviceType.LUBA_VA,
+        DeviceType.LUBA_HM,
+        DeviceType.LUBA_ME,
+        DeviceType.LUBA_TR,
+        DeviceType.LUBA_MB,
+        DeviceType.LUBA_LA,
+        DeviceType.LUBA_LS,
+        DeviceType.LUBA_MS,
+        DeviceType.LUBA_MD,
+        DeviceType.LUBA_SP,
+        DeviceType.CM900,
+        DeviceType.CM901,
+    }
+)
+
+
+@pytest.mark.parametrize(
+    "member",
+    [member for member in DeviceType if _a_name_for(member)],
+    ids=lambda member: member.name,
+)
+def test_supports_texture_map_only_on_the_app_s_models(member: DeviceType) -> None:
+    supported = DeviceType.supports_texture_map(_a_name_for(member), "2.3.29.0", int_mod="50")
+    assert supported is (member in _TEXTURE_MAP_MEMBERS)
+
+
+@pytest.mark.parametrize(
+    ("firmware", "expected"),
+    [("2.3.28.99", False), ("2.3.29.0", True), ("2.3.29", True), ("2.4.0.0", True), ("", False), ("unknown", False)],
+)
+def test_supports_texture_map_needs_firmware_2_3_29(firmware: str, expected: bool) -> None:
+    assert DeviceType.supports_texture_map("Luba-VAXXXXXX", firmware) is expected
+
+
+@pytest.mark.parametrize(
+    ("int_mod", "expected"),
+    [
+        pytest.param("50", True, id="700-800"),
+        pytest.param("49", False, id="500"),
+        pytest.param("HM020080YKMINIV07", False, id="500-long-name"),
+        pytest.param("", False, id="unread"),
+    ],
+)
+def test_supports_texture_map_leaves_out_the_yuka_mini_2_vision_500(int_mod: str, expected: bool) -> None:
+    assert DeviceType.supports_texture_map("Yuka-MVXXXXXX", "2.3.29.0", int_mod=int_mod) is expected
