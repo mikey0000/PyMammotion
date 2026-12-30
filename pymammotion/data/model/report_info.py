@@ -722,9 +722,16 @@ class ReportData(DataClassORJSONMixin):
         if data.work is not None:
             self.work = WorkData.from_dict(data.work.to_dict(casing=betterproto2.Casing.SNAKE))
         if data.basestation_info is not None:
-            self.basestation_info = BasestationInfo.from_dict(
-                data.basestation_info.to_dict(casing=betterproto2.Casing.SNAKE)
-            )
+            # ``rpt_basestation_info`` only carries firmware/status; the relay
+            # fields (sats_num, rtk_status, rtk_switch, ...) arrive separately
+            # via ``base.to_app`` and must survive every report frame.
+            info = data.basestation_info
+            self.basestation_info.ver_major = info.ver_major
+            self.basestation_info.ver_minor = info.ver_minor
+            self.basestation_info.ver_patch = info.ver_patch
+            self.basestation_info.ver_build = info.ver_build
+            self.basestation_info.basestation_status = info.basestation_status
+            self.basestation_info.connect_status_since_poweron = info.connect_status_since_poweron
         if data.cutter_work_mode_info is not None:
             self.cutter_work_mode_info = CutterWorkModeInfo.from_dict(
                 data.cutter_work_mode_info.to_dict(casing=betterproto2.Casing.SNAKE)
