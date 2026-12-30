@@ -8,7 +8,7 @@ import pytest
 
 from pymammotion.data.model.enums import FuseLocalizationStatus
 from pymammotion.data.model.report_info import DeviceData, ReportData, WorkSessionResult
-from pymammotion.proto import ReportInfoData, RptTextureMapInfo, RptWork
+from pymammotion.proto import ReportInfoData, RptBasestationInfo, RptTextureMapInfo, RptWork
 
 
 def test_update_carries_the_work_reports_texture_map_file_hash() -> None:
@@ -70,3 +70,35 @@ def test_work_session_times_parse_to_utc() -> None:
 def test_work_session_times_are_none_before_a_session_has_been_reported() -> None:
     session = WorkSessionResult()
     assert (session.started_at, session.ended_at) == (None, None)
+
+
+def test_update_keeps_the_relay_fields_on_basestation_info() -> None:
+    """``rpt_basestation_info`` carries firmware/status only; base.to_app fields stay."""
+    report = ReportData()
+    report.basestation_info.sats_num = 18
+    report.basestation_info.rtk_status = 4
+    report.basestation_info.rtk_switch = 1
+    report.basestation_info.app_connect_type = 2
+
+    report.update(
+        ReportInfoData(
+            basestation_info=RptBasestationInfo(
+                ver_major=1,
+                basestation_status=1,
+                connect_status_since_poweron=42,
+            )
+        )
+    )
+
+    info = report.basestation_info
+    assert (info.ver_major, info.basestation_status, info.connect_status_since_poweron) == (
+        1,
+        1,
+        42,
+    )
+    assert (info.sats_num, info.rtk_status, info.rtk_switch, info.app_connect_type) == (
+        18,
+        4,
+        1,
+        2,
+    )
