@@ -43,9 +43,12 @@ class VioBrightness(UnknownTolerantIntEnum):
 
 
 class RTKPositionMode(UnknownTolerantIntEnum):
-    """Positioning / RTK source mode reported on ``rpt_basestation_info.rtk_status``.
+    """Positioning / RTK source mode for the active correction channel.
 
-    Labelled "Positioning status" in the app UI.  Sourced from the APK's
+    Values match proto ``rtk_used_type``: the app labels the active correction
+    switch (mower ``rpt_rtk.mqtt_rtk_info.rtk_switch``, base station ``rtk_switch``)
+    as "Positioning Mode".  ``rpt_basestation_info.rtk_status`` is the receiver's
+    fix quality (``RTKStatus``), not this mode.  Sourced from the APK's
     ``SignalHelper.RTKPositionModeType`` interface
     (``newui/mvp/view/activity/status/newstatus/SignalHelper.java:217``).
     """

@@ -19,13 +19,20 @@ from pymammotion.data.model.enums import (
     SensorCheckState,
     SimCardStatus,
 )
-from pymammotion.utility.constant.device_enums import BreakPointReason
+from pymammotion.utility.constant.device_enums import BreakPointReason, RTKPositionMode
 from pymammotion.utility.device_time import device_epoch
 
 if TYPE_CHECKING:
     from datetime import datetime
 
     from pymammotion.proto import ReportInfoData
+
+_PROTO_RTK_SWITCHES: dict[str, RtkSwitchMode] = {
+    "RTK_USED_LORA": RtkSwitchMode.LORA,
+    "RTK_USED_INTERNET": RtkSwitchMode.INTERNET,
+    "RTK_USED_NRTK": RtkSwitchMode.NRTK,
+    "RTK_USED_NRTK_BOX": RtkSwitchMode.NRTK_BOX,
+}
 
 
 class NetUsedType(StrEnum):
@@ -345,12 +352,13 @@ class MqttRtkInfo(DataClassORJSONMixin):
     @property
     def switch_mode(self) -> RtkSwitchMode:
         """Return correction channel as a typed enum."""
-        mapping = {
-            "RTK_USED_LORA": RtkSwitchMode.LORA,
-            "RTK_USED_INTERNET": RtkSwitchMode.INTERNET,
-            "RTK_USED_NRTK": RtkSwitchMode.NRTK,
-        }
-        return mapping.get(self.rtk_switch, RtkSwitchMode.LORA)
+        return _PROTO_RTK_SWITCHES.get(self.rtk_switch, RtkSwitchMode.LORA)
+
+    @property
+    def position_mode(self) -> RTKPositionMode:
+        """Active correction source as an app positioning-mode state."""
+        mode = _PROTO_RTK_SWITCHES.get(self.rtk_switch)
+        return RTKPositionMode.UNKNOWN if mode is None else RTKPositionMode(mode)
 
     @property
     def is_receive_gga(self) -> bool:
@@ -608,6 +616,11 @@ class BasestationInfo(DataClassORJSONMixin):
             return RtkSwitchMode(self.rtk_switch)
         except ValueError:
             return RtkSwitchMode.LORA
+
+    @property
+    def position_mode(self) -> RTKPositionMode:
+        """Correction source mode for the base station as an app positioning-mode state."""
+        return RTKPositionMode(self.rtk_switch)
 
 
 @dataclass
