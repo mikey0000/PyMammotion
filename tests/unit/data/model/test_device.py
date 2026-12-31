@@ -12,7 +12,7 @@ from pymammotion.data.model.enums import FuseLocalizationStatus, TaskAreaStatus
 from pymammotion.data.model.hash_list import FrameList, HashList, MowPath, NavGetCommData
 from pymammotion.http.model.http import CheckDeviceVersion
 from pymammotion.proto import SystemUpdateBufMsg
-from pymammotion.utility.constant.device_enums import WorkMode
+from pymammotion.utility.constant.device_enums import RTKPositionMode, WorkMode
 from pymammotion.utility.constant.poll_policy import MOWING_ACTIVE_MODES
 from tests._helpers import SYNCED_AREA_HASH, make_mower_with_synced_map
 
@@ -217,3 +217,19 @@ def test_a_map_with_no_report_yet_is_due_while_idle() -> None:
     device.report_data.locations = []
 
     assert device.map_sync_due
+
+
+@pytest.mark.parametrize(
+    ("rtk_switch", "expected"),
+    [
+        pytest.param(0, RTKPositionMode.RTK_OVER_DATALINK, id="lora"),
+        pytest.param(1, RTKPositionMode.RTK_OVER_INTERNET, id="internet"),
+        pytest.param(2, RTKPositionMode.INAVI_NET_RTK, id="nrtk"),
+        pytest.param(3, RTKPositionMode.INAVI_RTK_BOX, id="nrtk_box"),
+        pytest.param(9, RTKPositionMode.UNKNOWN, id="unmodelled"),
+    ],
+)
+def test_rtk_base_station_position_mode_follows_rtk_switch(rtk_switch: int, expected: RTKPositionMode) -> None:
+    """``rtk_status`` is the fix-quality value; the correction source is ``rtk_switch``."""
+    device = RTKBaseStationDevice(name="RTK-abc", rtk_status=1, rtk_switch=rtk_switch)
+    assert device.position_mode is expected

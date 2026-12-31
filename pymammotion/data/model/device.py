@@ -34,7 +34,7 @@ from pymammotion.proto import (
     SystemTardStateTunnelMsg,
     SystemUpdateBufMsg,
 )
-from pymammotion.utility.constant.device_enums import WorkMode
+from pymammotion.utility.constant.device_enums import RTKPositionMode, WorkMode
 from pymammotion.utility.constant.poll_policy import MOWING_ACTIVE_MODES
 from pymammotion.utility.conversions import parse_double
 from pymammotion.utility.device_type import DeviceType
@@ -574,6 +574,11 @@ class RTKBaseStationDevice(Device):
     ip: int = 0
     mask: int = 0
     gateway: int = 0
+
+    @property
+    def position_mode(self) -> RTKPositionMode:
+        """Correction source mode from ``rtk_switch``; ``rtk_status`` is the fix quality."""
+        return RTKPositionMode(self.rtk_switch)
 
 
 def create_device(name: str, product_key: str = "") -> "Device":

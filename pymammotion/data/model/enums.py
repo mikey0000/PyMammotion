@@ -91,6 +91,7 @@ class RtkSwitchMode(IntEnum):
     LORA = 0  # LoRa radio link directly to a paired base station
     INTERNET = 1  # Internet NTRIP stream
     NRTK = 2  # Network RTK (virtual reference station)
+    NRTK_BOX = 3  # iNavi RTK Box correction source
 
 
 class SimCardStatus(IntEnum):

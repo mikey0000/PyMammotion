@@ -123,6 +123,11 @@ This is what the Mammotion app labels **"Positioning Mode"** (`tvPositionModeVal
 | 0 | `LORA` | Antenna Over Datalink |
 | 1 | `INTERNET` | Antenna Over Internet |
 | 2 | `NRTK` | Network RTK |
+| 3 | `NRTK_BOX` | iNavi RTK Box |
+
+The base station's `ResponseBasestationInfoT.rtk_switch` uses the same values; decode
+it through `BasestationInfo.position_mode` or `RTKBaseStationDevice.position_mode`.
+`rtk_status` on both is the receiver's fix quality (`RTKStatus`), not the mode.
 
 ---
 
@@ -156,4 +161,5 @@ dis.l2                  # L2 signal quality
 
 # Correction source
 source: RtkSwitchMode = rtk.mqtt_rtk_info.switch_mode
+position_mode: RTKPositionMode = rtk.mqtt_rtk_info.position_mode
 ```
